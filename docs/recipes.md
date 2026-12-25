@@ -135,6 +135,8 @@ with:
   artifact-retention-days: 30
 ```
 
+The jar is uploaded without a zip, so it downloads ready to use and the artifact carries its filename.
+
 ---
 
 ## Composing the actions yourself
@@ -270,7 +272,7 @@ replaced the template, check the flag.
 
 **The wrong jar is attached.** Adjust `artifact-glob`, or add to `artifact-exclude`. The defaults
 drop `*-sources.jar`, `*-javadoc.jar` and `original-*.jar`; among what remains the newest file
-wins.
+wins. Gradle projects are searched in `target/` first, then in `**/build/libs/`.
 
 **The build ran with the wrong tool.** A repository containing both `pom.xml` and `build.gradle`
 resolves to Maven, with a notice in the log. Set `build-tool` explicitly.

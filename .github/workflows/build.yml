@@ -108,7 +108,7 @@ on:
       artifact-glob:
         description: >-
           Glob for build output. Empty resolves per build tool: Maven `**/target/*.jar`,
-          Gradle `**/build/libs/*.jar`.
+          Gradle `target/*.jar`, then `**/build/libs/*.jar` when that holds nothing.
         required: false
         type: string
         default: ""
@@ -123,7 +123,9 @@ on:
         type: string
         default: "pr-only"
       artifact-path:
-        description: "Path uploaded to GitHub Actions artifacts. Empty uses the build output directory."
+        description: >-
+          Path uploaded to GitHub Actions artifacts, zipped. Empty uploads the jar that was found
+          as is, without a zip.
         required: false
         type: string
         default: ""
@@ -459,17 +461,19 @@ jobs:
           } >> "$GITHUB_STEP_SUMMARY"
 
       - name: Upload build output
-        if: ${{ always() && (inputs.upload-artifact == 'always' || (inputs.upload-artifact == 'pr-only' && github.event_name == 'pull_request')) }}
-        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # ratchet:actions/upload-artifact@v7.0.1
+        if: ${{ always() && (inputs.artifact-path || steps.artifacts.outputs.path) && (inputs.upload-artifact == 'always' || (inputs.upload-artifact == 'pr-only' && github.event_name == 'pull_request')) }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # ratchet:actions/upload-artifact@v7.0.2
         with:
           name: ${{ inputs.project-name }}-${{ steps.build.outputs.is-default-branch == 'true' && 'RELEASE' || 'DEV' }}-${{ steps.meta.outputs.sha-short }}-${{ github.run_id }}
-          path: ${{ inputs.artifact-path || steps.artifacts.outputs.paths }}
+          path: ${{ inputs.artifact-path || steps.artifacts.outputs.path }}
+          # `archive: false` accepts a single file only, and artifact-path may be a directory.
+          archive: ${{ inputs.artifact-path != '' }}
           retention-days: ${{ inputs.artifact-retention-days }}
           if-no-files-found: ignore
 
       - name: Upload test reports on failure
         if: ${{ failure() }}
-        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # ratchet:actions/upload-artifact@v7.0.1
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # ratchet:actions/upload-artifact@v7.0.2
         with:
           name: test-reports-${{ github.run_id }}
           path: |

@@ -11,7 +11,8 @@ inputs:
   glob:
     description: >-
       Glob for build output, relative to the working directory. Empty resolves per build tool:
-      Maven `**/target/*.jar`, Gradle `**/build/libs/*.jar`.
+      Maven `**/target/*.jar`, Gradle `target/*.jar`, where our plugins write their shaded jar,
+      then `**/build/libs/*.jar` when that holds nothing.
     required: false
     default: ""
   exclude:
@@ -69,6 +70,7 @@ runs:
         set -uo pipefail
         cd "$WORKING_DIRECTORY"
 
+        FALLBACK_GLOB=""
         if [ -z "$GLOB" ]; then
           TOOL="$BUILD_TOOL"
           if [ "$TOOL" = "auto" ]; then
@@ -77,27 +79,36 @@ runs:
           if [ "$TOOL" = "maven" ]; then
             GLOB='**/target/*.jar'
           else
-            GLOB='**/build/libs/*.jar'
+            # The module jars in build/libs are often newer than the plugin jar, so they must not compete.
+            GLOB='target/*.jar'
+            FALLBACK_GLOB='**/build/libs/*.jar'
           fi
         fi
         echo "Glob: $GLOB"
 
         shopt -s globstar nullglob
         MATCHES=()
-        for f in $GLOB; do
-          [ -f "$f" ] || continue
-          SKIP=false
-          IFS=',' read -ra PATTERNS <<< "$EXCLUDE"
-          for p in "${PATTERNS[@]}"; do
-            p=$(printf '%s' "$p" | tr -d '[:space:]')
-            [ -n "$p" ] || continue
-            case "$(basename "$f")" in
-              $p) SKIP=true; break ;;
-            esac
+        collect() {
+          for f in $1; do
+            [ -f "$f" ] || continue
+            SKIP=false
+            IFS=',' read -ra PATTERNS <<< "$EXCLUDE"
+            for p in "${PATTERNS[@]}"; do
+              p=$(printf '%s' "$p" | tr -d '[:space:]')
+              [ -n "$p" ] || continue
+              case "$(basename "$f")" in
+                $p) SKIP=true; break ;;
+              esac
+            done
+            [ "$SKIP" = true ] && continue
+            MATCHES+=("$f")
           done
-          [ "$SKIP" = true ] && continue
-          MATCHES+=("$f")
-        done
+        }
+        collect "$GLOB"
+        if [ ${#MATCHES[@]} -eq 0 ] && [ -n "$FALLBACK_GLOB" ]; then
+          echo "Nothing matched, trying: $FALLBACK_GLOB"
+          collect "$FALLBACK_GLOB"
+        fi
 
         # Newest first, so a rebuild in the same workspace reports the jar that was just produced.
         if [ ${#MATCHES[@]} -gt 0 ]; then
