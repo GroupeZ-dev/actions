@@ -95,7 +95,7 @@ uses: GroupeZ-dev/actions/.github/actions/find-artifacts@v1
 | Input | Default | Description |
 |---|---|---|
 | `build-tool` | `auto` | `auto`, `gradle` or `maven`. Only used to pick the default glob. |
-| `glob` | — | Glob for build output, relative to the working directory. Empty resolves per build tool: Maven `**/target/*.jar`, Gradle `**/build/libs/*.jar`. |
+| `glob` | — | Glob for build output, relative to the working directory. Empty resolves per build tool: Maven `**/target/*.jar`, Gradle `target/*.jar`, then `**/build/libs/*.jar` when that holds nothing. |
 | `exclude` | `*-sources.jar,*-javadoc.jar,original-*.jar` | Comma-separated filename patterns to drop. The defaults matter: a project that attaches sources and javadoc jars would otherwise have one of those selected first. |
 | `max-files` | `1` | Maximum number of paths to return. 0 means unlimited. |
 | `working-directory` | `.` | Directory to search from. |
@@ -268,10 +268,10 @@ uses: GroupeZ-dev/actions/.github/workflows/build.yml@v1
 | `project-to-publish` | `publish` | Name of the project to publish (e.g. API:publish) |
 | `publish-command` | — | Command used for publishing. Empty resolves per build tool, with `project-to-publish` appended as the task. |
 | `publish-release-args` | `-Drepository.name=releases` | Arguments appended to the publish command on the default branch. |
-| `artifact-glob` | — | Glob for build output. Empty resolves per build tool: Maven `**/target/*.jar`, Gradle `**/build/libs/*.jar`. |
+| `artifact-glob` | — | Glob for build output. Empty resolves per build tool: Maven `**/target/*.jar`, Gradle `target/*.jar`, then `**/build/libs/*.jar` when that holds nothing. |
 | `artifact-exclude` | `*-sources.jar,*-javadoc.jar,original-*.jar` | Comma-separated filename patterns to exclude from the artifact search. |
 | `upload-artifact` | `pr-only` | `pr-only`, `always` or `never`. |
-| `artifact-path` | — | Path uploaded to GitHub Actions artifacts. Empty uses the build output directory. |
+| `artifact-path` | — | Path uploaded to GitHub Actions artifacts, zipped. Empty uploads the jar that was found as is, without a zip. |
 | `artifact-retention-days` | `7` | Retention for uploaded artifacts. |
 | `publish-on-discord` | `True` | If a message should be sent to discord on build completion |
 | `discord-notify-on` | `push` | `push` notifies only outside pull requests (the historical behaviour), `always` notifies everywhere, `never` disables notifications. |

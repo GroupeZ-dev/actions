@@ -24,13 +24,50 @@ jobs:
       # there is no unpinned dependency to audit.
       - name: actionlint
         env:
-          ACTIONLINT_VERSION: "1.7.7"
+          ACTIONLINT_VERSION: "1.7.12"
         run: |
           set -euo pipefail
           URL="https://github.com/rhysd/actionlint/releases/download/v${ACTIONLINT_VERSION}/actionlint_${ACTIONLINT_VERSION}_linux_amd64.tar.gz"
           curl -sSLo actionlint.tar.gz "$URL"
           tar -xzf actionlint.tar.gz actionlint
           ./actionlint -color
+
+  find-artifacts:
+    name: Find artifacts
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # ratchet:actions/checkout@v7.0.1
+
+      # The module jar is the newer one, which used to be picked over the plugin jar.
+      - name: Lay out a plugin and a library
+        run: |
+          mkdir -p plugin/target plugin/Hooks/a/build/libs library/build/libs
+          echo plugin > plugin/target/plugin.jar
+          echo sources > plugin/target/plugin-sources.jar
+          echo hook > plugin/Hooks/a/build/libs/hook.jar
+          touch -d '1 minute ago' plugin/target/*.jar
+          echo library > library/build/libs/library.jar
+
+      - id: plugin
+        uses: ./.github/actions/find-artifacts
+        with:
+          build-tool: gradle
+          working-directory: plugin
+
+      - id: library
+        uses: ./.github/actions/find-artifacts
+        with:
+          build-tool: gradle
+          working-directory: library
+
+      - name: Assert the right jars were picked
+        env:
+          PLUGIN: ${{ steps.plugin.outputs.path }}
+          LIBRARY: ${{ steps.library.outputs.path }}
+        run: |
+          echo "plugin: $PLUGIN, library: $LIBRARY"
+          [ "$PLUGIN" = target/plugin.jar ]
+          [ "$LIBRARY" = build/libs/library.jar ]
 
   discord:
     name: Discord notify
